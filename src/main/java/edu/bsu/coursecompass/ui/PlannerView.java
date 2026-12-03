@@ -16,6 +16,8 @@ public final class PlannerView extends BorderPane {
     private final PlannerController controller;
     private final CanvasPane canvas;
     private final TableView<Assignment> table = new TableView<>();
+    private final TextField courseFilter = new TextField();
+    private final TextField titleFilter = new TextField();
     private final Label count = new Label();
     private final Label status = new Label("Ready. Changes are saved automatically on this computer.");
 
@@ -46,6 +48,7 @@ public final class PlannerView extends BorderPane {
                     .dueDate(due.getValue()).points(parsePoints(points.getText())).build();
             controller.addManual(details);
             title.clear();
+            courseFilter.clear(); titleFilter.clear();
         }));
         HBox fields = new HBox(10, course, title, due, points, add);
         HBox.setHgrow(course, Priority.ALWAYS); HBox.setHgrow(title, Priority.ALWAYS);
@@ -62,14 +65,19 @@ public final class PlannerView extends BorderPane {
 
     private VBox assignmentArea() {
         Label heading = new Label("YOUR ASSIGNMENTS"); heading.getStyleClass().add("section-title");
+        courseFilter.setPromptText("Find by class"); titleFilter.setPromptText("Find by assignment name");
+        courseFilter.textProperty().addListener((value, before, after) -> refresh());
+        titleFilter.textProperty().addListener((value, before, after) -> refresh());
+        Button clear = new Button("Clear Search");
+        clear.setOnAction(event -> { courseFilter.clear(); titleFilter.clear(); });
         table.getColumns().add(column("Class", Assignment::course));
         table.getColumns().add(column("Assignment", Assignment::title));
         table.getColumns().add(column("Due date", item -> item.dueDate() == null ? "No deadline" : item.dueDate().toString()));
         table.getColumns().add(column("Points", Assignment::displayPoints));
         table.getColumns().add(column("Source", item -> item.source().name()));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.setPlaceholder(new Label("Add a manual assignment or import selected Canvas assignments."));
-        VBox area = new VBox(10, heading, count, table);
+        table.setPlaceholder(new Label("No matching assignments. Add a task, import from Canvas, or clear the filters."));
+        VBox area = new VBox(10, heading, new HBox(10, courseFilter, titleFilter, clear), count, table);
         area.getStyleClass().add("assignment-area"); VBox.setVgrow(table, Priority.ALWAYS); return area;
     }
 
@@ -88,8 +96,12 @@ public final class PlannerView extends BorderPane {
     }
 
     private void refresh() {
-        table.setItems(FXCollections.observableArrayList(controller.assignments()));
-        count.setText(controller.assignments().size() + " saved assignments");
+        Assignment previous = table.getSelectionModel().getSelectedItem();
+        var matching = controller.search(new AssignmentSearch.Query(courseFilter.getText(), titleFilter.getText()));
+        table.setItems(FXCollections.observableArrayList(matching));
+        if (previous != null) matching.stream().filter(item -> item.id().equals(previous.id()))
+                .findFirst().ifPresent(item -> table.getSelectionModel().select(item));
+        count.setText("Showing " + matching.size() + " of " + controller.assignments().size() + " saved assignments");
     }
 
     private static TableColumn<Assignment, String> column(String name, Function<Assignment, String> text) {
