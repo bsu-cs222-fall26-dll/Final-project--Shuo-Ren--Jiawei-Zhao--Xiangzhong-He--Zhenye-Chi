@@ -88,7 +88,11 @@ public final class PlannerView extends BorderPane {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("No matching assignments. Add a task, import from Canvas, or clear the filters."));
         table.getSelectionModel().selectedItemProperty().addListener((value, before, after) -> selectionChanged());
-        VBox area = new VBox(10, heading, new HBox(10, courseFilter, titleFilter, clear), count, table);
+        Button remove = new Button("Remove Selected");
+        remove.setOnAction(event -> removeSelected());
+        Button edit = new Button("Edit Manual Assignment");
+        edit.setOnAction(event -> editSelected());
+        VBox area = new VBox(10, heading, new HBox(10, courseFilter, titleFilter, clear), count, table, new HBox(10, edit, remove));
         area.getStyleClass().add("assignment-area"); VBox.setVgrow(table, Priority.ALWAYS); return area;
     }
 
@@ -111,7 +115,27 @@ public final class PlannerView extends BorderPane {
         area.getStyleClass().add("plan-area"); area.setMinWidth(310); VBox.setVgrow(scroll, Priority.ALWAYS); return area;
     }
 
+    private void removeSelected() {
+        Assignment selected = table.getSelectionModel().getSelectedItem();
+        if (selected == null) { status.setText("Select an assignment first."); return; }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.initOwner(getScene().getWindow()); confirm.setHeaderText("Remove local assignment?");
+        confirm.setContentText(selected.title() + " and its " + controller.stepsFor(selected.id()).size()
+                + " study steps will be removed locally. Canvas is unchanged.");
+        if (confirm.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+            act(() -> controller.removeAssignment(selected.id()));
+        }
+    }
 
+    private void editSelected() {
+        Assignment selected = table.getSelectionModel().getSelectedItem();
+        if (selected == null || selected.source() != Assignment.Source.MANUAL) {
+            status.setText("Select a manual assignment to edit. Canvas details are read-only.");
+            return;
+        }
+        ManualAssignmentDialog.edit(getScene().getWindow(), selected)
+                .ifPresent(details -> act(() -> controller.updateManual(selected.id(), details)));
+    }
 
     private void selectionChanged() {
         Assignment selected = table.getSelectionModel().getSelectedItem();
