@@ -47,4 +47,5 @@ tasks.named('startScripts') {
 
 tasks.named('test') {
     useJUnitPlatform()
+    systemProperty 'coursecompass.mainClass', application.mainClass.get()
 }
