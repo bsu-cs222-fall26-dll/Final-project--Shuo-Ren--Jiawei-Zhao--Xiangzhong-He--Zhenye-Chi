@@ -59,6 +59,32 @@ class PlannerControllerTest {
         controller.percentage("keep", "7.5");
         assertEquals("10", controller.canvasAssignments().getFirst().displayPoints());
     }
+    @Test void editsManualAssignmentWithoutChangingId() throws Exception {
+        Assignment manual=controller.assignments().stream().filter(item -> item.source()==Assignment.Source.MANUAL)
+                .findFirst().orElseThrow();
+        controller.updateManual(manual.id(), Fixtures.details("Renamed"));
+        assertEquals(manual.id(), controller.assignments().stream().filter(item -> item.title().equals("Renamed"))
+                .findFirst().orElseThrow().id());
+    }
+    @Test void editingManualAssignmentPreservesSteps() throws Exception {
+        Assignment manual=controller.assignments().stream().filter(item -> item.source()==Assignment.Source.MANUAL)
+                .findFirst().orElseThrow();
+        controller.addStep(manual.id(), "Keep this step");
+        controller.updateManual(manual.id(), Fixtures.details("Renamed"));
+        assertEquals(1, controller.stepsFor(manual.id()).size());
+    }
+    @Test void cannotEditImportedCanvasDetails() {
+        assertThrows(IllegalArgumentException.class, () -> controller.updateManual("keep", Fixtures.details("Changed")));
+    }
+    @Test void failedEditSaveKeepsOriginalTitle() {
+        Assignment manual=controller.assignments().stream().filter(item -> item.source()==Assignment.Source.MANUAL)
+                .findFirst().orElseThrow();
+        repository.failSave=true;
+        try { controller.updateManual(manual.id(), Fixtures.details("Unsaved rename")); }
+        catch(IOException expected) { /* original state is inspected below */ }
+        assertEquals("Manual task", controller.assignments().stream().filter(item -> item.id().equals(manual.id()))
+                .findFirst().orElseThrow().title());
+    }
     private List<Assignment> keep() { return List.of(Fixtures.canvas("keep", "Updated")); }
     private void attemptCleanup() throws Exception {
         try { controller.importCanvas(keep(), true); } catch(IOException expected) { /* inspected by the caller */ }
