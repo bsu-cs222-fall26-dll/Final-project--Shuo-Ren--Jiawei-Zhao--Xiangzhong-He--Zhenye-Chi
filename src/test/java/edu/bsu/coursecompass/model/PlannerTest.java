@@ -54,4 +54,29 @@ class PlannerTest {
         Planner planner=Fixtures.populated(); planner.removeAssignment("old");
         assertTrue(planner.stepsFor("old").isEmpty());
     }
+    @Test void additiveImportPreservesExistingCanvasTasks() {
+        Planner planner=Fixtures.populated(); planner.importCanvasSelection(List.of(Fixtures.canvas("new", "New")), false);
+        assertEquals(4, planner.assignments().size());
+    }
+    @Test void replacementPreservesManualTasks() {
+        Planner planner=Fixtures.populated(); planner.importCanvasSelection(List.of(Fixtures.canvas("keep", "Updated")), true);
+        assertEquals(1, planner.assignments().stream().filter(item -> item.source()==Assignment.Source.MANUAL).count());
+    }
+    @Test void replacementPreservesKeptProgress() {
+        Planner planner=Fixtures.populated(); planner.importCanvasSelection(List.of(Fixtures.canvas("keep", "Updated")), true);
+        assertTrue(planner.stepsFor("keep").getFirst().completed());
+    }
+    @Test void replacementRemovesOldSteps() {
+        Planner planner=Fixtures.populated(); planner.importCanvasSelection(List.of(Fixtures.canvas("keep", "Updated")), true);
+        assertTrue(planner.stepsFor("old").isEmpty());
+    }
+    @Test void refreshDoesNotDuplicateAssignment() {
+        Planner planner=Fixtures.populated(); planner.upsertCanvas(List.of(Fixtures.canvas("keep", "Updated")));
+        assertEquals(3, planner.assignments().size());
+    }
+    @Test void rejectsNonCanvasDataBeforeReplacement() {
+        Planner planner=Fixtures.populated(); Assignment manual=planner.assignments().stream()
+                .filter(item -> item.source()==Assignment.Source.MANUAL).findFirst().orElseThrow();
+        assertThrows(IllegalArgumentException.class, () -> planner.importCanvasSelection(List.of(manual), true));
+    }
 }
