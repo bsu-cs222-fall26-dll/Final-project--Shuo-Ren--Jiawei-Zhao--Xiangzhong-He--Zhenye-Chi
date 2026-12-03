@@ -24,6 +24,9 @@ public final class PlannerView extends BorderPane {
     private final VBox steps = new VBox(8);
     private final TextField stepText = new TextField();
     private final Button addStep = new Button("Add Step");
+    private final TextField score = new TextField();
+    private final Button calculate = new Button("Calculate");
+    private final Label result = new Label("Select an assignment to calculate a what-if percentage.");
 
     public PlannerView(PlannerController controller) {
         this.controller = controller;
@@ -97,9 +100,15 @@ public final class PlannerView extends BorderPane {
         }));
         stepText.setOnAction(event -> addStep.fire());
         ScrollPane scroll = new ScrollPane(steps); scroll.setFitToWidth(true);
-        VBox area = new VBox(12, stepHeading, new HBox(8, stepText, addStep), scroll);
-        area.getStyleClass().add("plan-area"); area.setMinWidth(310);
-        VBox.setVgrow(scroll, Priority.ALWAYS); return area;
+        Label scoreHeading = new Label("WHAT-IF ASSIGNMENT SCORE"); scoreHeading.getStyleClass().add("section-title");
+        score.setPromptText("Expected score");
+        calculate.setOnAction(event -> calculate()); score.setOnAction(event -> calculate());
+        score.textProperty().addListener((value, before, after) -> result.setText("Enter a score, then Calculate."));
+        result.setWrapText(true);
+        VBox area = new VBox(12, stepHeading, new HBox(8, stepText, addStep), scroll,
+                scoreHeading, new HBox(8, score, calculate), result,
+                new Label("Assignment percentage only. No scores are sent to Canvas."));
+        area.getStyleClass().add("plan-area"); area.setMinWidth(310); VBox.setVgrow(scroll, Priority.ALWAYS); return area;
     }
 
 
@@ -108,7 +117,11 @@ public final class PlannerView extends BorderPane {
         Assignment selected = table.getSelectionModel().getSelectedItem();
         boolean available = selected != null;
         stepText.setDisable(!available); addStep.setDisable(!available);
+        boolean scorable = available && selected.points().signum() > 0;
+        score.setDisable(!scorable); calculate.setDisable(!scorable); score.clear();
         stepHeading.setText(available ? "STUDY STEPS — " + selected.title() : "STUDY STEPS");
+        result.setText(!available ? "Select an assignment to calculate a what-if percentage."
+                : scorable ? "Maximum points: " + selected.displayPoints() : "This assignment has no positive points possible.");
         steps.getChildren().clear();
         if (!available) { steps.getChildren().add(new Label("Select an assignment to plan your work.")); return; }
         controller.stepsFor(selected.id()).forEach(this::showStep);
@@ -123,6 +136,11 @@ public final class PlannerView extends BorderPane {
         HBox.setHgrow(completed, Priority.ALWAYS); steps.getChildren().add(row);
     }
 
+    private void calculate() {
+        if (calculate.isDisabled()) return;
+        try { result.setText("What-if: " + controller.percentage(selectedId(), score.getText()).toPlainString() + "%"); }
+        catch (IllegalArgumentException exception) { result.setText(exception.getMessage()); }
+    }
 
     private String selectedId() {
         Assignment selected = table.getSelectionModel().getSelectedItem();
