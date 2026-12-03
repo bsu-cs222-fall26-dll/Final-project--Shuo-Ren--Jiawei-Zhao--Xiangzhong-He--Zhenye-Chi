@@ -1,0 +1,52 @@
+.root {
+    -fx-font-family: "Arial";
+    -fx-font-size: 13px;
+    -fx-background-color: white;
+    -fx-text-fill: black;
+}
+
+.label, .button, .text-field, .password-field, .date-picker, .table-view, .check-box {
+    -fx-text-fill: black;
+}
+
+.button, .text-field, .password-field, .date-picker, .table-view, .combo-box {
+    -fx-background-color: white;
+    -fx-border-color: black;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+}
+.combo-box .list-cell { -fx-text-fill: black; -fx-background-color: white; }
+.combo-box-popup .list-view { -fx-background-color: white; -fx-border-color: black; }
+.combo-box-popup .list-cell:hover, .combo-box-popup .list-cell:selected { -fx-background-color: black; -fx-text-fill: white; }
+
+.button { -fx-padding: 8 12; }
+.button:hover { -fx-background-color: black; -fx-text-fill: white; }
+.button:disabled { -fx-opacity: 0.5; }
+.primary-button { -fx-border-width: 2; -fx-font-weight: bold; }
+.text-field, .password-field, .date-picker { -fx-padding: 6; }
+.heading { -fx-padding: 18 22; -fx-border-color: black; -fx-border-width: 0 0 2 0; }
+.title { -fx-font-size: 20px; -fx-font-weight: bold; }
+.subtitle { -fx-font-size: 12px; }
+.canvas-panel { -fx-padding: 14 22; -fx-border-color: black; -fx-border-width: 0 0 2 0; }
+.connection-status { -fx-font-size: 11px; }
+.entry-form { -fx-padding: 16 22 20 22; -fx-border-color: black; -fx-border-width: 0 0 2 0; }
+.field-label { -fx-font-size: 12px; -fx-font-weight: bold; }
+.main-area { -fx-background-color: white; }
+.assignment-area { -fx-padding: 20 22; }
+.plan-area { -fx-padding: 20 18; -fx-border-color: black; -fx-border-width: 0 0 0 2; }
+.section-title { -fx-font-size: 15px; -fx-font-weight: bold; }
+.table-view { -fx-border-width: 1; -fx-table-cell-border-color: black; }
+.table-view .column-header-background, .table-view .column-header, .table-view .filler {
+    -fx-background-color: white;
+    -fx-border-color: black;
+    -fx-border-width: 0 0 1 0;
+}
+.table-row-cell { -fx-background-color: white; -fx-border-color: black; -fx-border-width: 0 0 1 0; }
+.table-row-cell:selected { -fx-background-color: black; }
+.table-row-cell:selected .text { -fx-fill: white; }
+.table-row-cell:selected .table-cell { -fx-text-fill: white; }
+.step-row { -fx-padding: 9 0; -fx-border-color: black; -fx-border-width: 0 0 1 0; }
+.remove-step { -fx-padding: 2 7; }
+.empty-steps { -fx-padding: 12 0; }
+.note { -fx-font-size: 11px; -fx-border-color: black; -fx-border-width: 1 0 0 0; -fx-padding: 9 0 0 0; }
+.status { -fx-padding: 10 22; -fx-border-color: black; -fx-border-width: 2 0 0 0; }
