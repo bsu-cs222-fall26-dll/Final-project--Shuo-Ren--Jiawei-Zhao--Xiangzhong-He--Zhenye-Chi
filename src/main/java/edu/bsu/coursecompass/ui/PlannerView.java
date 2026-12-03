@@ -1,0 +1,101 @@
+package edu.bsu.coursecompass.ui;
+
+import edu.bsu.coursecompass.application.PlannerController;
+import edu.bsu.coursecompass.model.*;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.function.Function;
+
+/** Displays controller state and forwards user actions; no file or HTTP access. */
+public final class PlannerView extends BorderPane {
+    @FunctionalInterface private interface Action { void run() throws IOException; }
+    private final PlannerController controller;
+    private final CanvasPane canvas;
+    private final TableView<Assignment> table = new TableView<>();
+    private final Label count = new Label();
+    private final Label status = new Label("Ready. Changes are saved automatically on this computer.");
+
+    public PlannerView(PlannerController controller) {
+        this.controller = controller;
+        canvas = new CanvasPane(controller, this::refresh);
+        setTop(top());
+        setCenter(assignmentArea());
+        status.getStyleClass().add("status"); status.setWrapText(true); setBottom(status);
+        refresh();
+    }
+
+    private VBox top() {
+        Label title = new Label("COURSE COMPASS"); title.getStyleClass().add("title");
+        Label subtitle = new Label("Assignments · Study steps · Canvas · What-if scores");
+        VBox heading = new VBox(6, title, subtitle); heading.getStyleClass().add("heading");
+        return new VBox(heading, canvas, manualForm());
+    }
+
+    private VBox manualForm() {
+        TextField course = field("Class / course");
+        TextField title = field("Assignment name");
+        DatePicker due = new DatePicker(); due.setPromptText("Due date (optional)"); due.setEditable(false);
+        TextField points = field("Points possible"); points.setText("100");
+        Button add = new Button("Add Assignment"); add.getStyleClass().add("primary-button");
+        add.setOnAction(event -> act(() -> {
+            AssignmentDetails details = AssignmentDetails.builder().course(course.getText()).title(title.getText())
+                    .dueDate(due.getValue()).points(parsePoints(points.getText())).build();
+            controller.addManual(details);
+            title.clear();
+        }));
+        HBox fields = new HBox(10, course, title, due, points, add);
+        HBox.setHgrow(course, Priority.ALWAYS); HBox.setHgrow(title, Priority.ALWAYS);
+        points.setPrefWidth(110);
+        VBox form = new VBox(9, new Label("ADD A NEW ASSIGNMENT"), fields);
+        form.getStyleClass().add("entry-form"); return form;
+    }
+
+    private static BigDecimal parsePoints(String text) {
+        try { return new BigDecimal(text.strip()); }
+        catch (NumberFormatException exception) { throw new IllegalArgumentException("Enter numeric points possible."); }
+    }
+
+
+    private VBox assignmentArea() {
+        Label heading = new Label("YOUR ASSIGNMENTS"); heading.getStyleClass().add("section-title");
+        table.getColumns().add(column("Class", Assignment::course));
+        table.getColumns().add(column("Assignment", Assignment::title));
+        table.getColumns().add(column("Due date", item -> item.dueDate() == null ? "No deadline" : item.dueDate().toString()));
+        table.getColumns().add(column("Points", Assignment::displayPoints));
+        table.getColumns().add(column("Source", item -> item.source().name()));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setPlaceholder(new Label("Add a manual assignment or import selected Canvas assignments."));
+        VBox area = new VBox(10, heading, count, table);
+        area.getStyleClass().add("assignment-area"); VBox.setVgrow(table, Priority.ALWAYS); return area;
+    }
+
+
+
+
+
+
+
+
+    private void act(Action action) {
+        try { action.run(); status.setText("Saved on this computer. Canvas is unchanged."); }
+        catch (IOException exception) { status.setText("Save failed. Previous data is kept. " + exception.getMessage()); }
+        catch (IllegalArgumentException | java.util.NoSuchElementException exception) { status.setText(exception.getMessage()); }
+        refresh();
+    }
+
+    private void refresh() {
+        table.setItems(FXCollections.observableArrayList(controller.assignments()));
+        count.setText(controller.assignments().size() + " saved assignments");
+    }
+
+    private static TableColumn<Assignment, String> column(String name, Function<Assignment, String> text) {
+        TableColumn<Assignment, String> column = new TableColumn<>(name);
+        column.setCellValueFactory(cell -> new SimpleStringProperty(text.apply(cell.getValue()))); return column;
+    }
+    private static TextField field(String prompt) { TextField field = new TextField(); field.setPromptText(prompt); return field; }
+    public void close() { canvas.clearCredentials(); }
+}
