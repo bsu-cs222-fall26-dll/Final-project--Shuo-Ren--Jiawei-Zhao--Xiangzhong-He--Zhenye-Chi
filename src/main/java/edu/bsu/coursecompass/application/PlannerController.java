@@ -41,7 +41,20 @@ public final class PlannerController {
     }
     public void removeStep(String id) throws IOException { change(updated -> updated.removeStep(id)); }
 
+    public Cleanup previewCleanup(List<Assignment> selected) {
+        Set<String> keep = selected.stream().map(Assignment::id).collect(Collectors.toSet());
+        List<Assignment> removed = canvasAssignments().stream().filter(item -> !keep.contains(item.id())).toList();
+        int steps = removed.stream().mapToInt(item -> planner.stepsFor(item.id()).size()).sum();
+        return new Cleanup(removed.size(), steps);
+    }
 
+    public void importCanvas(List<Assignment> selected, boolean replacePrevious) throws IOException {
+        Planner updated = copy();
+        updated.importCanvasSelection(selected, replacePrevious);
+        if (replacePrevious && previewCleanup(selected).assignments() > 0) repository.backup(planner);
+        repository.save(updated);
+        planner = updated;
+    }
 
 
     private Planner copy() { return new Planner(planner.assignments(), planner.steps()); }
