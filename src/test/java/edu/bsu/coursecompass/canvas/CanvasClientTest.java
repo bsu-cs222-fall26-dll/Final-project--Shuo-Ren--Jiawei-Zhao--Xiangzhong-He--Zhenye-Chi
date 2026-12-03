@@ -46,6 +46,29 @@ class CanvasClientTest {
     @Test void emptySelectionMakesNoRequests() throws Exception {
         client().fetchAssignments(List.of()); assertTrue(paths.isEmpty());
     }
+    @ParameterizedTest @ValueSource(strings={"401","403","404","500"})
+    void reportsHttpFailure(String status) {
+        server.removeContext("/"); server.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(Integer.parseInt(status),-1); exchange.close();
+        });
+        assertThrows(IOException.class, () -> client().checkConnection());
+    }
+    @Test void rejectsPaginationToAnotherHost() {
+        server.removeContext("/"); server.createContext("/", exchange -> {
+            exchange.getResponseHeaders().set("Link","<https://example.invalid/leak>; rel=\"next\""); respond(exchange,"[]");
+        });
+        assertThrows(IOException.class, () -> client().fetchCourses());
+    }
+    @Test void preservesAccountDetailsWithNoCourses() throws Exception {
+        server.createContext("/api/v1/courses", exchange -> respond(exchange,"[]"));
+        assertEquals(new CanvasClient.ConnectionCheck("Student",42,0), client().checkConnection());
+    }
+    @Test void rejectsInsecureRemoteUrl() {
+        assertThrows(IllegalArgumentException.class, () -> new CanvasClient("http://example.com", "test-token"));
+    }
+    @Test void rejectsBlankToken() {
+        assertThrows(IllegalArgumentException.class, () -> new CanvasClient("https://example.com", " "));
+    }
     private void handle(HttpExchange exchange) throws IOException {
         methods.add(exchange.getRequestMethod()); paths.add(exchange.getRequestURI().getPath());
         authorization.add(exchange.getRequestHeaders().getFirst("Authorization"));
