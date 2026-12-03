@@ -56,6 +56,14 @@ public final class PlannerController {
         planner = updated;
     }
 
+    public BigDecimal percentage(String assignmentId, String score) {
+        Assignment selected = assignments().stream().filter(item -> item.id().equals(assignmentId))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Select an assignment first."));
+        BigDecimal earned;
+        try { earned = new BigDecimal(score.strip()); }
+        catch (NumberFormatException exception) { throw new IllegalArgumentException("Enter a valid numeric score."); }
+        return WhatIfScoreCalculator.percentage(earned, selected.points());
+    }
 
     private Planner copy() { return new Planner(planner.assignments(), planner.steps()); }
     private void change(Consumer<Planner> action) throws IOException {
