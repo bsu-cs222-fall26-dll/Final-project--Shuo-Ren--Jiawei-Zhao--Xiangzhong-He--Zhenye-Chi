@@ -1,5 +1,6 @@
 package edu.bsu.coursecompass.data;
 import edu.bsu.coursecompass.Fixtures;
+import edu.bsu.coursecompass.application.PlannerController;
 import edu.bsu.coursecompass.model.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,6 +23,22 @@ class AssignmentStoreTest {
     @Test void corruptedFileIsReported() throws Exception {
         Files.writeString(directory.resolve("assignments.xml"), "damaged data");
         assertThrows(IOException.class, () -> store().load());
+    }
+    @Test void corruptedFileIsNotOverwritten() throws Exception {
+        Path file=directory.resolve("assignments.xml"); Files.writeString(file, "damaged data");
+        try { new PlannerController(store()); } catch(IOException expected) { /* startup must abort */ }
+        assertEquals("damaged data", Files.readString(file));
+    }
+    @Test void backupRestoresThePreCleanupData() throws Exception {
+        store().save(Fixtures.populated());
+        PlannerController controller=new PlannerController(store());
+        controller.importCanvas(List.of(Fixtures.canvas("keep", "Updated")), true);
+        assertEquals(3, new AssignmentStore(directory.resolve("assignments-before-cleanup.xml")).load().assignments().size());
+    }
+    @Test void restartRestoresPostCleanupState() throws Exception {
+        store().save(Fixtures.populated());
+        new PlannerController(store()).importCanvas(List.of(Fixtures.canvas("keep", "Updated")), true);
+        assertEquals(2, new PlannerController(store()).assignments().size());
     }
     @Test void missingRecordCountsAreReported() throws Exception {
         Path file=directory.resolve("assignments.xml");

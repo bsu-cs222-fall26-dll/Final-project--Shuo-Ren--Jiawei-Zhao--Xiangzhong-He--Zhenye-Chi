@@ -12,6 +12,32 @@ class PlannerControllerTest {
     private MemoryRepository repository;
     private PlannerController controller;
     @BeforeEach void setup() throws Exception { repository=new MemoryRepository(); controller=new PlannerController(repository); }
+    @Test void reportsRemovedAssignmentCount() { assertEquals(1, controller.previewCleanup(keep()).assignments()); }
+    @Test void reportsRemovedStepCount() { assertEquals(1, controller.previewCleanup(keep()).steps()); }
+    @Test void previewNeverChangesState() {
+        controller.previewCleanup(keep()); assertEquals(3, controller.assignments().size());
+    }
+    @Test void createsBackupBeforeDeletion() throws Exception {
+        controller.importCanvas(keep(), true); assertEquals(3, repository.backedUp.assignments().size());
+    }
+    @Test void successfulReplacementIsSaved() throws Exception {
+        controller.importCanvas(keep(), true); assertEquals(2, repository.saved.assignments().size());
+    }
+    @Test void backupFailureAbortsCleanup() {
+        repository.failBackup=true; assertThrows(IOException.class, () -> controller.importCanvas(keep(), true));
+    }
+    @Test void backupFailureKeepsAllAssignments() throws Exception {
+        repository.failBackup=true; attemptCleanup(); assertEquals(3, controller.assignments().size());
+    }
+    @Test void backupFailureNeverWritesReplacement() throws Exception {
+        repository.failBackup=true; attemptCleanup(); assertEquals(0, repository.writes);
+    }
+    @Test void saveFailureKeepsOldState() throws Exception {
+        repository.failSave=true; attemptCleanup(); assertEquals(3, controller.assignments().size());
+    }
+    @Test void saveFailureKeepsCompletedSteps() throws Exception {
+        repository.failSave=true; attemptCleanup(); assertTrue(controller.stepsFor("keep").getFirst().completed());
+    }
     @Test void failedManualSaveDoesNotAddUnsavedWork() {
         repository.failSave=true;
         try { controller.addManual(Fixtures.details("Unsaved")); } catch(IOException expected) { /* exercise failure */ }
