@@ -20,12 +20,16 @@ public final class PlannerView extends BorderPane {
     private final TextField titleFilter = new TextField();
     private final Label count = new Label();
     private final Label status = new Label("Ready. Changes are saved automatically on this computer.");
+    private final Label stepHeading = new Label("STUDY STEPS");
+    private final VBox steps = new VBox(8);
+    private final TextField stepText = new TextField();
+    private final Button addStep = new Button("Add Step");
 
     public PlannerView(PlannerController controller) {
         this.controller = controller;
         canvas = new CanvasPane(controller, this::refresh);
         setTop(top());
-        setCenter(assignmentArea());
+        setCenter(workspace());
         status.getStyleClass().add("status"); status.setWrapText(true); setBottom(status);
         refresh();
     }
@@ -62,6 +66,9 @@ public final class PlannerView extends BorderPane {
         catch (NumberFormatException exception) { throw new IllegalArgumentException("Enter numeric points possible."); }
     }
 
+    private SplitPane workspace() {
+        SplitPane split = new SplitPane(assignmentArea(), studyArea()); split.setDividerPositions(0.65); return split;
+    }
 
     private VBox assignmentArea() {
         Label heading = new Label("YOUR ASSIGNMENTS"); heading.getStyleClass().add("section-title");
@@ -77,16 +84,51 @@ public final class PlannerView extends BorderPane {
         table.getColumns().add(column("Source", item -> item.source().name()));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("No matching assignments. Add a task, import from Canvas, or clear the filters."));
+        table.getSelectionModel().selectedItemProperty().addListener((value, before, after) -> selectionChanged());
         VBox area = new VBox(10, heading, new HBox(10, courseFilter, titleFilter, clear), count, table);
         area.getStyleClass().add("assignment-area"); VBox.setVgrow(table, Priority.ALWAYS); return area;
     }
 
+    private VBox studyArea() {
+        stepHeading.getStyleClass().add("section-title"); stepHeading.setWrapText(true);
+        stepText.setPromptText("Describe one study step");
+        addStep.setOnAction(event -> act(() -> {
+            controller.addStep(selectedId(), stepText.getText()); stepText.clear();
+        }));
+        stepText.setOnAction(event -> addStep.fire());
+        ScrollPane scroll = new ScrollPane(steps); scroll.setFitToWidth(true);
+        VBox area = new VBox(12, stepHeading, new HBox(8, stepText, addStep), scroll);
+        area.getStyleClass().add("plan-area"); area.setMinWidth(310);
+        VBox.setVgrow(scroll, Priority.ALWAYS); return area;
+    }
 
 
 
+    private void selectionChanged() {
+        Assignment selected = table.getSelectionModel().getSelectedItem();
+        boolean available = selected != null;
+        stepText.setDisable(!available); addStep.setDisable(!available);
+        stepHeading.setText(available ? "STUDY STEPS — " + selected.title() : "STUDY STEPS");
+        steps.getChildren().clear();
+        if (!available) { steps.getChildren().add(new Label("Select an assignment to plan your work.")); return; }
+        controller.stepsFor(selected.id()).forEach(this::showStep);
+    }
+
+    private void showStep(PlanStep step) {
+        CheckBox completed = new CheckBox(step.text()); completed.setSelected(step.completed()); completed.setWrapText(true);
+        completed.setOnAction(event -> act(() -> controller.setStepCompleted(step.id(), completed.isSelected())));
+        Button remove = new Button("×"); remove.getStyleClass().add("remove-step");
+        remove.setOnAction(event -> act(() -> controller.removeStep(step.id())));
+        HBox row = new HBox(8, completed, remove); row.getStyleClass().add("step-row");
+        HBox.setHgrow(completed, Priority.ALWAYS); steps.getChildren().add(row);
+    }
 
 
-
+    private String selectedId() {
+        Assignment selected = table.getSelectionModel().getSelectedItem();
+        if (selected == null) throw new IllegalArgumentException("Select an assignment first.");
+        return selected.id();
+    }
 
     private void act(Action action) {
         try { action.run(); status.setText("Saved on this computer. Canvas is unchanged."); }
@@ -102,6 +144,7 @@ public final class PlannerView extends BorderPane {
         if (previous != null) matching.stream().filter(item -> item.id().equals(previous.id()))
                 .findFirst().ifPresent(item -> table.getSelectionModel().select(item));
         count.setText("Showing " + matching.size() + " of " + controller.assignments().size() + " saved assignments");
+        selectionChanged();
     }
 
     private static TableColumn<Assignment, String> column(String name, Function<Assignment, String> text) {
